@@ -1,0 +1,32 @@
+<svg width="256" height="256" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background circle -->
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#2c3e50;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#3498db;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <circle cx="128" cy="128" r="120" fill="url(#bgGrad)"/>
+  
+  <!-- Network nodes -->
+  <circle cx="80" cy="100" r="18" fill="#ecf0f1" stroke="#fff" stroke-width="2"/>
+  <circle cx="168" cy="70" r="14" fill="#ecf0f1" stroke="#fff" stroke-width="2"/>
+  <circle cx="190" cy="150" r="22" fill="#ecf0f1" stroke="#fff" stroke-width="2"/>
+  <circle cx="85" cy="180" r="14" fill="#ecf0f1" stroke="#fff" stroke-width="2"/>
+  
+  <!-- Connection lines -->
+  <line x1="94" y1="108" x2="158" y2="78" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  <line x1="92" y1="112" x2="100" y2="170" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  <line x1="176" y1="78" x2="175" y2="135" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  <line x1="98" y1="185" x2="172" y2="158" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  
+  <!-- Magnifying glass / AI target -->
+  <circle cx="190" cy="150" r="12" fill="none" stroke="#e74c3c" stroke-width="4"/>
+  <rect x="198" y="162" width="10" height="6" fill="#e74c3c" transform="rotate(45 198 162)"/>
+  
+  <!-- Text label (small) -->
+  <text x="128" y="230" font-family="Arial, sans-serif" font-size="24" fill="white" text-anchor="middle" font-weight="bold">
+    N A I
+  </text>
+</svg>

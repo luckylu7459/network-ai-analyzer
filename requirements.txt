@@ -1,0 +1,16 @@
+# Network AI Analyzer 依赖
+
+# 如果使用tkinter GUI (默认):
+# Python 标准库已经包含 tkinter，不需要额外安装
+# 但是某些Python发行版可能需要单独安装
+
+# 如果使用Flet GUI (推荐，不依赖tkinter):
+flet >= 0.22.0
+
+# 核心功能使用Python标准库：
+# - subprocess (标准库)
+# - urllib (标准库)
+# - json (标准库)
+#
+# 如果需要打包成exe，需要：
+# pyinstaller >= 5.0

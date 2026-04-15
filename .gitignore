@@ -1,0 +1,40 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+dist/
+build/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local config with secrets
+src/config.json
+
+# Logs
+*.log
+
+# PyInstaller
+*.spec
+
+# Temp capture files
+*.pcap
+
+# WorkBuddy workspace data
+.workbuddy/
+
+# Temp/debug files
+src/error_analysis.txt
+src/output.txt
