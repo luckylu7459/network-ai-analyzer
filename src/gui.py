@@ -22,8 +22,8 @@ def open_config_dialog(root):
     import prototype
     
     dialog = tk.Toplevel(root)
-    dialog.title("API 设置")
-    dialog.geometry("580x360")
+    dialog.title("大模型 API 设置")
+    dialog.geometry("580x400")
     dialog.resizable(False, False)
     
     # Load existing config
@@ -36,35 +36,53 @@ def open_config_dialog(root):
         except:
             pass
     
+    # Header explanation
+    header_frame = ttk.Frame(dialog)
+    header_frame.pack(pady=(15, 5), padx=20, fill='x')
+    ttk.Label(header_frame, text="支持接入任意兼容 OpenAI API 格式的大模型服务", 
+              font=('Microsoft YaHei', 9, 'bold')).pack(anchor='w')
+    ttk.Label(header_frame, text="包括：豆包 / Claude / 通义千问 / DeepSeek / 本地模型 等", 
+              foreground='gray').pack(anchor='w')
+    
+    ttk.Separator(dialog, orient='horizontal').pack(fill='x', padx=20, pady=10)
+    
     # API Endpoint
-    ttk.Label(dialog, text="API 地址 (Endpoint):").pack(pady=(20, 0), padx=25, anchor='w')
+    ttk.Label(dialog, text="API 地址 (Endpoint) *").pack(pady=(10, 0), padx=25, anchor='w')
     endpoint_var = tk.StringVar(value=config.get('ark_api_endpoint', prototype.ARK_API_ENDPOINT))
     endpoint_entry = ttk.Entry(dialog, textvariable=endpoint_var, width=70)
     endpoint_entry.pack(pady=5, padx=25, fill='x')
-    ttk.Label(dialog, text="示例: https://ark.cn-beijing.volces.com/api/v3/chat/completions", 
+    ttk.Label(dialog, text="完整URL，包含 /chat/completions 路径", 
               foreground='gray').pack(pady=(0, 10), padx=25, anchor='w')
     
     # API Key
-    ttk.Label(dialog, text="API Key:").pack(pady=(5, 0), padx=25, anchor='w')
+    ttk.Label(dialog, text="API Key *").pack(pady=(5, 0), padx=25, anchor='w')
     apikey_var = tk.StringVar(value=config.get('ark_api_key', ''))
     apikey_entry = ttk.Entry(dialog, textvariable=apikey_var, width=70, show='*')
     apikey_entry.pack(pady=5, padx=25, fill='x')
-    ttk.Label(dialog, text="获取地址: https://www.volcengine.com/product/doubao", 
+    ttk.Label(dialog, text="从模型服务商的控制台获取，通常以 ep- 开头", 
               foreground='gray').pack(pady=(0, 10), padx=25, anchor='w')
     
     # Model
-    ttk.Label(dialog, text="模型名称 (Model):").pack(pady=(5, 0), padx=25, anchor='w')
+    ttk.Label(dialog, text="模型名称 (Model) *").pack(pady=(5, 0), padx=25, anchor='w')
     model_var = tk.StringVar(value=config.get('ark_model', prototype.ARK_MODEL))
     model_entry = ttk.Entry(dialog, textvariable=model_var, width=70)
     model_entry.pack(pady=5, padx=25, fill='x')
-    ttk.Label(dialog, text="示例: ep-m-20260407135038-4l4th", 
+    ttk.Label(dialog, text="在控制台创建的推理接入点ID，例如 ep-xxx 或 ark-code-latest", 
               foreground='gray').pack(pady=(0, 15), padx=25, anchor='w')
     
     def save_config():
+        endpoint = endpoint_var.get().strip()
+        apikey = apikey_var.get().strip()
+        model = model_var.get().strip()
+        
+        if not endpoint or not apikey or not model:
+            messagebox.showwarning("提示", "请填写所有必填项（*为必填）")
+            return
+        
         new_config = {
-            'ark_api_endpoint': endpoint_var.get().strip(),
-            'ark_api_key': apikey_var.get().strip(),
-            'ark_model': model_var.get().strip(),
+            'ark_api_endpoint': endpoint,
+            'ark_api_key': apikey,
+            'ark_model': model,
         }
         try:
             with open(config_path, 'w', encoding='utf-8') as f:
@@ -73,7 +91,7 @@ def open_config_dialog(root):
             prototype.ARK_API_ENDPOINT = new_config['ark_api_endpoint']
             prototype.ARK_API_KEY = new_config['ark_api_key']
             prototype.ARK_MODEL = new_config['ark_model']
-            messagebox.showinfo("成功", "API 设置已保存")
+            messagebox.showinfo("成功", "API 设置已保存，配置将在下次AI分析时生效")
             dialog.destroy()
         except Exception as e:
             messagebox.showerror("错误", f"保存失败: {str(e)}")
@@ -138,10 +156,10 @@ class NetworkAiAnalyzerGUI:
         """Build menu bar"""
         menubar = tk.Menu(self.root)
         filemenu = tk.Menu(menubar, tearoff=0)
-        filemenu.add_command(label="配置API Key", command=lambda: open_config_dialog(self.root))
+        filemenu.add_command(label="API设置", command=lambda: open_config_dialog(self.root))
         filemenu.add_separator()
         filemenu.add_command(label="退出", command=self.root.quit)
-        menubar.add_cascade(label="文件", menu=filemenu)
+        menubar.add_cascade(label="大模型配置", menu=filemenu)
         self.root.config(menu=menubar)
     
     def _build_ui(self):

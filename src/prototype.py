@@ -467,7 +467,8 @@ class TsharkAnalyzer:
         
         # 如果会话有数据但协议统计为空，说明协议解析可能有问题
         if total_packets > 0 and not proto_stats:
-        
+            _log("[WARN] 检测到会话有数据但协议统计为空，可能是 tshark 输出格式异常")
+
         # 2. 协议异常检测
         proto_dict = {s['protocol']: s for s in proto_stats}
         
