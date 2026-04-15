@@ -123,6 +123,7 @@ class NetworkAiAnalyzerGUI:
         self.interface_paths: List[str] = []
         self.interface_names: List[str] = []
         self.is_running = False
+        self._selected_interface_index: int = -1  # 保存选中的网卡索引
         
         self.current_result: Optional[Dict] = None
         self.ai_result: Optional[str] = None
@@ -295,7 +296,10 @@ class NetworkAiAnalyzerGUI:
         
         self.save_btn = ttk.Button(left_frame, text="保存结果", command=self._save_result, state=tk.DISABLED)
         self.save_btn.pack(fill=tk.X, pady=(0, 5))
-        
+
+        self.history_btn = ttk.Button(left_frame, text="历史记录", command=self._show_history_dialog)
+        self.history_btn.pack(fill=tk.X, pady=(0, 5))
+
         # Status Display
         ttk.Separator(left_frame, orient=tk.HORIZONTAL).pack(fill=tk.X, pady=10)
         ttk.Label(left_frame, text="状态", font=("微软雅黑", 10, "bold")).pack(anchor=tk.W)
@@ -524,10 +528,9 @@ class NetworkAiAnalyzerGUI:
         """Interface selected event"""
         selection = self.interface_listbox.curselection()
         if selection:
-            index = selection[0]
-            if 0 <= index < len(self.interface_paths):
-                display_name = self.interface_names[index]
-                self._log(f"选择网卡: {display_name}")
+            self._selected_interface_index = selection[0]
+            display_name = self.interface_names[selection[0]]
+            self._log(f"选择网卡: {display_name}")
 
     def _on_scenario_change(self, event=None):
         """Handle scenario selection change - show custom input if needed"""
@@ -542,6 +545,11 @@ class NetworkAiAnalyzerGUI:
 
         # 更新场景描述
         self._update_scenario_desc()
+
+        # 恢复网卡选中状态（防止切换场景时丢失）
+        if self._selected_interface_index >= 0:
+            self.interface_listbox.selection_clear(0, tk.END)
+            self.interface_listbox.selection_set(self._selected_interface_index)
 
     def _update_scenario_desc(self):
         """Update current scenario description based on selection"""
@@ -652,6 +660,7 @@ class NetworkAiAnalyzerGUI:
         self.countdown_var.set("")
         if self.current_result:
             self.ai_btn.config(state=tk.NORMAL)
+            self._save_to_history()  # 自动保存到历史记录
         self.status_var.set("抓包完成，请点击「AI深度分析」进行深度分析")
     
     def _start_ai_analysis(self):
@@ -786,35 +795,238 @@ class NetworkAiAnalyzerGUI:
         """Save result to json file"""
         if not self.current_result:
             return
-        
+
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         default_name = f"network_analysis_{timestamp}.json"
-        
+
         file_path = filedialog.asksaveasfilename(
             defaultextension=".json",
             filetypes=[("JSON文件", "*.json"), ("文本文件", "*.txt"), ("所有文件", "*.*")],
             initialfile=default_name
         )
-        
+
         if not file_path:
             return
-        
+
         try:
             output = {
                 "analysis_result": self.current_result,
                 "ai_analysis": self.ai_result,
                 "scenario": self.scenario_var.get(),
+                "scenario_desc": self._current_scenario_desc,
                 "timestamp": datetime.now().isoformat()
             }
-            
+
             with open(file_path, "w", encoding="utf-8") as f:
                 json.dump(output, f, ensure_ascii=False, indent=2)
-            
+
             self._log(f"✓ 结果已保存: {file_path}")
             messagebox.showinfo("成功", f"结果已保存到:\n{file_path}")
-            
+
         except Exception as e:
             messagebox.showerror("错误", f"保存失败: {str(e)}")
+
+    # ========== 历史记录功能 ==========
+
+    def _get_history_dir(self) -> str:
+        """Get history directory path"""
+        hist_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'history')
+        if not os.path.exists(hist_dir):
+            os.makedirs(hist_dir)
+        return hist_dir
+
+    def _save_to_history(self):
+        """Auto-save current result to history"""
+        if not self.current_result:
+            return
+        try:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            filename = f"capture_{timestamp}.json"
+            filepath = os.path.join(self._get_history_dir(), filename)
+            output = {
+                "analysis_result": self.current_result,
+                "ai_analysis": self.ai_result,
+                "scenario": self.scenario_var.get(),
+                "scenario_desc": self._current_scenario_desc,
+                "timestamp": datetime.now().isoformat()
+            }
+            with open(filepath, "w", encoding="utf-8") as f:
+                json.dump(output, f, ensure_ascii=False, indent=2)
+            self._log(f"✓ 已自动保存到历史记录")
+        except Exception:
+            pass  # 静默失败，不干扰正常流程
+
+    def _show_history_dialog(self):
+        """Show history list dialog"""
+        hist_dir = self._get_history_dir()
+        files = sorted([f for f in os.listdir(hist_dir) if f.endswith('.json')], reverse=True)
+
+        if not files:
+            messagebox.showinfo("历史记录", "暂无历史记录，请先完成一次抓包")
+            return
+
+        dialog = tk.Toplevel(self.root)
+        dialog.title("历史记录对比")
+        dialog.geometry("800x500")
+        dialog.transient(self.root)
+
+        # 左侧：历史列表
+        left = ttk.Frame(dialog)
+        left.pack(side=tk.LEFT, fill=tk.BOTH, padx=10, pady=10)
+
+        ttk.Label(left, text="选择两条记录对比：", font=("微软雅黑", 10, "bold")).pack(anchor=tk.W)
+
+        list_frame = ttk.Frame(left)
+        list_frame.pack(fill=tk.BOTH, expand=True, pady=5)
+
+        scrollbar = ttk.Scrollbar(list_frame)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+        listbox = tk.Listbox(list_frame, selectmode=tk.EXTENDED, height=20,
+                             font=("微软雅黑", 9), yscrollcommand=scrollbar.set)
+        listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.config(command=listbox.yview)
+
+        history_items = []
+        for f in files:
+            try:
+                with open(os.path.join(hist_dir, f), 'r', encoding='utf-8') as fp:
+                    data = json.load(fp)
+                    ts = data.get('timestamp', f.replace('capture_', '').replace('.json', ''))
+                    scenario = data.get('scenario', '未知场景')[:25]
+                    total = data.get('analysis_result', {}).get('total_packets', 0)
+                    label = f"{ts[5:16]} | {scenario} | {total}包"
+                    history_items.append((f, data))
+            except:
+                continue
+
+        for label, _ in history_items:
+            pass
+
+        for item in history_items:
+            f, data = item
+            ts = data.get('timestamp', '')[:16]
+            scenario = data.get('scenario', '未知')[:20]
+            total = data.get('analysis_result', {}).get('total_packets', 0)
+            listbox.insert(tk.END, f"{ts}  {scenario}  {total}包")
+
+        # 右侧：对比结果
+        right = ttk.Frame(dialog)
+        right.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 10), pady=10)
+
+        ttk.Label(right, text="对比结果", font=("微软雅黑", 10, "bold")).pack(anchor=tk.W)
+
+        result_text = scrolledtext.ScrolledText(right, wrap=tk.WORD, font=("微软雅黑", 9))
+        result_text.pack(fill=tk.BOTH, expand=True)
+
+        def do_compare():
+            selection = listbox.curselection()
+            if len(selection) != 2:
+                messagebox.showwarning("提示", "请在列表中选择两条记录（按住Ctrl多选）")
+                return
+            idx1, idx2 = selection[0], selection[1]
+            _, data1 = history_items[idx1]
+            _, data2 = history_items[idx2]
+            report = self._compare_two_records(data1, data2)
+            result_text.delete('1.0', tk.END)
+            result_text.insert('1.0', report)
+
+        btn_frame = ttk.Frame(left)
+        btn_frame.pack(pady=5)
+        ttk.Button(btn_frame, text="对比", command=do_compare).pack()
+
+        dialog.grab_set()
+
+    def _compare_two_records(self, data1: dict, data2: dict) -> str:
+        """Generate comparison report between two history records"""
+        r1 = data1.get('analysis_result', {})
+        r2 = data2.get('analysis_result', {})
+
+        ts1 = data1.get('timestamp', '')[:19]
+        ts2 = data2.get('timestamp', '')[:19]
+        scenario1 = data1.get('scenario', '未知')
+        scenario2 = data2.get('scenario', '未知')
+
+        p1 = {p['protocol']: p for p in r1.get('protocol_stats', [])}
+        p2 = {p['protocol']: p for p in r2.get('protocol_stats', [])}
+
+        all_protocols = set(p1.keys()) | set(p2.keys())
+
+        lines = []
+        lines.append("=" * 60)
+        lines.append("历史记录对比报告")
+        lines.append("=" * 60)
+        lines.append(f"\n记录A：{ts1}\n场景：{scenario1}")
+        lines.append(f"记录B：{ts2}\n场景：{scenario2}")
+        lines.append("")
+
+        # 总体对比
+        total1 = r1.get('total_packets', 0)
+        total2 = r2.get('total_packets', 0)
+        bytes1 = r1.get('total_bytes', 0)
+        bytes2 = r2.get('total_bytes', 0)
+        lines.append("【总体流量对比】")
+        lines.append(f"  总包数：A={total1:,}  B={total2:,}  变化={self._diff_pct(total1, total2)}")
+        lines.append(f"  总字节：A={self._format_bytes(bytes1)}  B={self._format_bytes(bytes2)}")
+        lines.append("")
+
+        # 协议分布对比
+        lines.append("【协议分布对比】")
+        lines.append(f"  {'协议':<12} {'A包数':>10} {'B包数':>10} {'变化':>10}")
+        lines.append(f"  {'-'*44}")
+        for proto in sorted(all_protocols):
+            c1 = p1.get(proto, {}).get('packets', 0)
+            c2 = p2.get(proto, {}).get('packets', 0)
+            diff = self._diff_pct(c1, c2)
+            marker = "🔺" if c2 > c1 * 1.5 else ("🔻" if c2 < c1 * 0.5 else "  ")
+            lines.append(f"  {proto:<12} {c1:>10,} {c2:>10,} {marker}{diff:>8}")
+
+        lines.append("")
+
+        # 异常对比
+        anom1 = r1.get('anomalies', [])
+        anom2 = r2.get('anomalies', [])
+
+        titles1 = set(a.get('title', '') for a in anom1)
+        titles2 = set(a.get('title', '') for a in anom2)
+        new_anom = titles2 - titles1
+        gone_anom = titles1 - titles2
+
+        lines.append("【异常变化】")
+        lines.append(f"  记录A异常数：{len(anom1)}")
+        lines.append(f"  记录B异常数：{len(anom2)}")
+        if gone_anom:
+            lines.append(f"  🔴 消失的异常：{', '.join(gone_anom)}")
+        if new_anom:
+            lines.append(f"  🆕 新增异常：{', '.join(new_anom)}")
+        if not gone_anom and not new_anom:
+            lines.append("  无变化")
+        lines.append("")
+
+        # top会话对比
+        convs1 = {c['src_ip'] + '<->' + c['dst_ip']: c for c in r1.get('top_conversations', [])[:5]}
+        convs2 = {c['src_ip'] + '<->' + c['dst_ip']: c for c in r2.get('top_conversations', [])[:5]}
+        all_conv_keys = set(convs1.keys()) | set(convs2.keys())
+
+        lines.append("【主要会话变化】")
+        for key in sorted(all_conv_keys):
+            c1 = convs1.get(key, {}).get('packets', 0)
+            c2 = convs2.get(key, {}).get('packets', 0)
+            if c1 or c2:
+                diff = self._diff_pct(c1, c2)
+                lines.append(f"  {key}: A={c1} B={c2} 变化={diff}")
+
+        lines.append("")
+        lines.append("=" * 60)
+        return "\n".join(lines)
+
+    def _diff_pct(self, a: int, b: int) -> str:
+        """Calculate percentage difference"""
+        if a == 0:
+            return "+∞%" if b > 0 else "0%"
+        diff = (b - a) / a * 100
+        sign = "+" if diff > 0 else ""
+        return f"{sign}{diff:.1f}%"
 
 
 def main():

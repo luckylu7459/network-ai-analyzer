@@ -38,3 +38,6 @@ src/config.json
 # Temp/debug files
 src/error_analysis.txt
 src/output.txt
+
+# History records (auto-saved captures)
+src/history/
